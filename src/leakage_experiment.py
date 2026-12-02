@@ -22,8 +22,11 @@ Usage:
 import argparse
 import gc
 import json
+import platform
 
 import numpy as np
+import pandas as pd
+import sklearn
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import (
@@ -31,6 +34,8 @@ from sklearn.metrics import (
     precision_score, recall_score, roc_auc_score,
 )
 from sklearn.utils.class_weight import compute_sample_weight
+
+from build_features import DEMOGRAPHIC_COLS, SCALAR_COLS
 
 SEED = 42
 HOLDOUT_FOLD = 4
@@ -74,8 +79,9 @@ def evaluate(X, y, patient_id, folds, label):
     test_probs = model.predict_proba(X[test])[:, 1]
     dev_probs = model.predict_proba(X[dev])[:, 1]
 
-    # Threshold swept on the development set only, identical procedure for
-    # both arms so the comparison stays fair.
+    # Threshold swept on the training data (the dev set the model was fit on),
+    # not a separate validation set. Same procedure in both arms, so the
+    # comparison stays fair.
     grid = np.arange(0.05, 0.96, 0.01)
     scores = [f1_score(y[dev], (dev_probs >= t).astype(int), zero_division=0)
               for t in grid]
@@ -135,10 +141,13 @@ def main():
     folds_patient = patient_level_folds(pid_s, y_s)
     folds_segment = segment_level_folds(y_s)
 
+    demo_idx = [SCALAR_COLS.index(c) for c in DEMOGRAPHIC_COLS]
+    assert demo_idx == list(range(v1.shape[1] - 4, v1.shape[1]))
+
     feature_sets = [
         ("V1 aggregate", v1[idx]),
         ("V2 + irregularity", v2[idx]),
-        ("demographics only", v1[idx][:, -4:]),
+        ("demographics only", v1[idx][:, demo_idx]),
     ]
 
     results = []
@@ -154,6 +163,15 @@ def main():
         "n_patients": int(len(np.unique(pid_s))),
         "af_prevalence": float(y_s.mean()),
         "subsample_seed": SEED,
+        "source_dataset": (f"MIMIC-III-Ext-PPG v1.1.0, metadata.csv "
+                           f"({len(y):,} segments, "
+                           f"{len(np.unique(patient_id)):,} patients)"),
+        "versions": {
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+            "scikit-learn": sklearn.__version__,
+        },
         "results": results,
     }
     with open(args.out, "w") as fh:
