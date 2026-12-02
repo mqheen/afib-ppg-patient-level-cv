@@ -92,30 +92,13 @@ ever run the segment-level version I'd have concluded the irregularity features
 did nothing, which is the opposite of what's true. Leakage doesn't just inflate
 your score, it can hide whether your work mattered.
 
-## Things wrong with this
+## Limitations
 
-- It isn't a usable detector. Average precision of 0.487 at 9.4% prevalence means
-  most of what it flags is wrong. The point here is the evaluation, not the model.
-- Missing values in the V1 features (including blood pressure and respiratory
-  rate) are filled with the column median. Missing values in the V2 window
-  features (heart rate, systolic and diastolic BP) are filled with zero, so "no
-  reading" and "a reading of zero" look the same to the model there. There are no
-  respiratory window features. This is bad and I know it's bad. A missingness
-  indicator is the fix and it's on the list below.
-- The median used for filling is computed over the whole dataset, test rows
-  included, which is a small leak, though its effect on a median over 6.4M rows
-  should be negligible.
-- One seeded subsample (1,000,000 of 6,399,754 segments, seed 42, covering 6,017
-  of 6,189 patients), one split per arm, so no error bars.
-- All from one ICU at one hospital. Nothing here says anything about whether these
-  features transfer.
-- Rhythm labels come from the chart within 15 minutes of the waveform rather than
-  from reading the segment itself, so some of them are probably wrong.
-
-One more, which I only found while building this: the original course notebook
-read `metadata.csv` with `engine='python', on_bad_lines='skip'` and silently kept
-265,578 of the 6.4 million rows. I didn't catch it until I rewrote the loader.
-Everything in this repo uses the full file.
+- This is a study of evaluation, not a usable detector. At 9.4% prevalence, an average precision of 0.487 means most flagged segments are false alarms.
+- Missing V1 values are filled with the column median, computed over all rows (a negligible leak at this size). Missing V2 window values are filled with zero, so a missingness flag would be better.
+- One seeded subsample (1,000,000 of 6,399,754 segments, 6,017 of 6,189 patients) and one split per arm, so there are no error bars.
+- All data comes from one hospital's ICUs, so nothing here shows the features transfer elsewhere.
+- Rhythm labels come from chart entries within 15 minutes of each segment, not from reading the segment itself, so some are likely wrong.
 
 ## Getting the data
 
