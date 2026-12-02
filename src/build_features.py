@@ -64,9 +64,12 @@ def build(data_dir):
     sbp = np.stack(meta["vector_10s_median_sbp"].apply(parse_window_vector).values)
     dbp = np.stack(meta["vector_10s_median_dbp"].apply(parse_window_vector).values)
 
-    # Segments with no BP or respiratory data at all produce all-NaN slices here.
-    # They are zero-filled below, which means "missing" and "zero" are
-    # indistinguishable to the model. This is a known limitation.
+    # V1 features (including BP and respiratory) were median-filled above, using
+    # a median over the whole dataset, test rows included. The window features
+    # below (HR, SBP, DBP only; there are no respiratory window features) are
+    # different: segments with no window data produce all-NaN slices, and those
+    # are zero-filled further down, so "missing" and "zero" are indistinguishable
+    # to the model there. This is a known limitation.
     with np.errstate(all="ignore"):
         hr_mean, hr_std = np.nanmean(hr, 1), np.nanstd(hr, 1)
         sbp_mean, dbp_mean = np.nanmean(sbp, 1), np.nanmean(dbp, 1)

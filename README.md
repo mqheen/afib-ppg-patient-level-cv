@@ -10,6 +10,8 @@ height, which cannot possibly know what rhythm someone is in at 3pm versus 4pm,
 scores 0.956 under segment-level splitting. That number is the whole point of the
 repo.
 
+![Grouped bar chart of AUROC and average precision for each feature set, patient-level versus segment-level splitting. Segment-level scores are far higher in every case, including for the demographics-only model.](results/leakage.png)
+
 ## Results
 
 Same features, same model, same seed. The only thing I changed was whether the
@@ -47,7 +49,7 @@ second-guessing whether my patient-level splitter was actually working.
 This was my half of a two-person project for AI and Healthcare at Barnard College, 
 Columbia University, evaluating AFib detection on MIMIC-III-Ext-PPG,
 which was released in February 2026 and is much larger than anything previously 
-available for this problem (6,131 patients, versus 37 in the paper we were building on).
+available for this problem (6,189 patients, versus 37 in the paper we were building on).
 
 Bulut et al. (2025) reported 95.17% accuracy on 37 patients using a segment-level
 split. Kwon et al. (2019) ran both splitting strategies on the same data and
@@ -94,10 +96,15 @@ your score, it can hide whether your work mattered.
 
 - It isn't a usable detector. Average precision of 0.487 at 9.4% prevalence means
   most of what it flags is wrong. The point here is the evaluation, not the model.
-- Missing blood pressure and respiratory values get zero-filled, so "no reading"
-  and "a reading of zero" look the same to the model. This is bad and I know it's
-  bad. Median imputation plus a missingness indicator is the fix and it's on the
-  list below.
+- Missing values in the V1 features (including blood pressure and respiratory
+  rate) are filled with the column median. Missing values in the V2 window
+  features (heart rate, systolic and diastolic BP) are filled with zero, so "no
+  reading" and "a reading of zero" look the same to the model there. There are no
+  respiratory window features. This is bad and I know it's bad. A missingness
+  indicator is the fix and it's on the list below.
+- The median used for filling is computed over the whole dataset, test rows
+  included, which is a small leak, though its effect on a median over 6.4M rows
+  should be negligible.
 - One seeded subsample (1,000,000 of 6,399,754 segments, seed 42, covering 6,017
   of 6,189 patients), one split per arm, so no error bars.
 - All from one ICU at one hospital. Nothing here says anything about whether these
@@ -116,7 +123,7 @@ MIMIC-III-Ext-PPG needs credentialed PhysioNet access and can't be
 redistributed, so there's no data in this repo. You need to complete CITI "Data
 or Specimens Only Research" training, apply for credentialed access, sign the
 data use agreement, and download from
-https://physionet.org/content/mimic-iii-ext-ppg/1.0.0/
+https://physionet.org/content/mimic-iii-ext-ppg/1.1.0/
 
 Only `metadata.csv` is used. None of the waveform files are read, which means you
 can skip most of the download.
@@ -134,15 +141,26 @@ Colab has. I crashed the runtime twice working that out. A million segments take
 around 20 minutes on Colab CPU.
 
 Model is `HistGradientBoostingClassifier`, 300 iterations, depth 5, learning rate
-0.1, balanced class weights. Threshold swept on the development set only, same
-procedure in both arms.
+0.1, balanced class weights. Threshold swept on the training data (the dev set the
+model was fit on), not a separate validation set, with the same procedure in both
+arms.
 
 ## To do
 
-- Median imputation with a missingness flag instead of zero-fill
+- Add a missingness flag for the V1 median fill, and replace the zero-fill in the
+  V2 window features
 - Repeat over several seeds so the inflation estimate has a range on it
 - Compute real beat-to-beat intervals from the raw PPG with NeuroKit2, which
   would make this an actual PPG project rather than a vitals project
+
+## Note on the numbers
+
+The numbers in `results/results.json` and above come from an earlier version of
+the script. They will be refreshed after a rerun.
+
+## License
+
+MIT, see `LICENSE`. The license covers the code, not the MIMIC data.
 
 ## Credit
 
@@ -161,5 +179,10 @@ detection of cardiac rhythm disorders using PPG signals from wearable devices.
 Kwon, S., et al. (2019). Deep learning approaches to detect atrial fibrillation
 using photoplethysmographic signals. *JMIR mHealth and uHealth*, 7(6), e12770.
 
-Moulaeifard, M., Charlton, P. H., & Strodthoff, N. (2026). MIMIC-III waveform
-database matched subset (PPG extension). *PhysioNet*.
+Moulaeifard, M., Charlton, P. H., & Strodthoff, N. (2026). MIMIC-III-Ext-PPG: A
+PPG Benchmark Dataset for Cardiorespiratory Analysis (version 1.1.0). *PhysioNet*.
+https://doi.org/10.13026/r6k1-xt76
+
+Moulaeifard, M., Kutscher, M., Aston, P. J., et al. (2026). MIMIC-III-Ext-PPG, a
+PPG-based Benchmark Dataset for Cardiovascular and Respiratory Signal Analysis.
+*Scientific Data*, 13, 668. https://doi.org/10.1038/s41597-026-07335-8
