@@ -155,8 +155,9 @@ arms.
 
 ## Note on the numbers
 
-The numbers in `results/results.json` and above come from an earlier version of
-the script. They will be refreshed after a rerun.
+The numbers in `results/results.json` and above were produced by an earlier
+version of `leakage_experiment.py` that recorded fewer fields: no test patient
+counts, no confusion matrices and no library versions.
 
 ## License
 
